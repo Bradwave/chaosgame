@@ -199,40 +199,67 @@ const calcNewPoint = () => {
   }
 }
 
+const blockedMask = new Uint8Array(12);
+const availableBuf = new Int8Array(12);
+
 const chooseRandomIndex = () => {
-  let removedIndexes = [];
+  blockedMask.fill(0, 0, numberOfPoints);
 
-  if (!ignoreRemoved && previousIndexes.slice(startEqual, endEqual).every(v => v === previousIndexes[0])) {
-    removedIndexes = [
-      (previousIndexes[compareIndex] + removedDistance) % numberOfPoints,
-      (numberOfPoints + (previousIndexes[compareIndex] - removedDistance) % numberOfPoints) % numberOfPoints
-    ];
+  if (!ignoreRemoved && previousIndexes.length > 0) {
+    const first = previousIndexes[0];
+    let allEqual = true;
+    const stop = Math.min(endEqual, previousIndexes.length);
+    for (let k = startEqual; k < stop; k++) {
+      if (previousIndexes[k] !== first) {
+        allEqual = false;
+        break;
+      }
+    }
+    if (allEqual && compareIndex < previousIndexes.length) {
+      const base = previousIndexes[compareIndex];
+      blockedMask[(base + removedDistance) % numberOfPoints] = 1;
+      blockedMask[(numberOfPoints + (base - removedDistance) % numberOfPoints) % numberOfPoints] = 1;
+    }
   }
 
-  removedIndexes.push(...previousIndexes.slice(0, preventPrevious));
-
-  let availableIndexes = [...Array(numberOfPoints).keys()].filter(
-    function (e) {
-      return this.indexOf(e) < 0;
-    },
-    removedIndexes
-  );
-
-  let newIndex = availableIndexes[Math.floor(Math.random() * (availableIndexes.length))];
-  previousIndexes = [newIndex, ...previousIndexes];
-
-  if (previousIndexes.length > numberOfPoints) {
-    previousIndexes.pop();
+  const prevStop = Math.min(preventPrevious, previousIndexes.length);
+  for (let k = 0; k < prevStop; k++) {
+    blockedMask[previousIndexes[k]] = 1;
   }
+
+  let availCount = 0;
+  for (let i = 0; i < numberOfPoints; i++) {
+    if (!blockedMask[i]) availableBuf[availCount++] = i;
+  }
+
+  const newIndex = availableBuf[Math.floor(Math.random() * availCount)];
+
+  const maxLen = Math.min(previousIndexes.length, numberOfPoints - 1);
+  for (let k = maxLen; k > 0; k--) {
+    previousIndexes[k] = previousIndexes[k - 1];
+  }
+  previousIndexes[0] = newIndex;
 
   return newIndex;
 }
 
 function draw() {
+  const ctx = drawingContext;
+  const invFactor = 1 - chaosFactor;
+  const half = pointWidth * 0.5;
+  let px = newPoint.x;
+  let py = newPoint.y;
+
+  ctx.fillStyle = "#ffffff";
   let j = drawingSpeed;
   while (j-- > 0) {
-    newPoint = calcNewPoint();
-    point(newPoint.x, newPoint.y);
+    const chosenPoint = points[chooseRandomIndex()];
+    px = px * chaosFactor + invFactor * chosenPoint.x;
+    py = py * chaosFactor + invFactor * chosenPoint.y;
+    ctx.fillRect(px - half, py - half, pointWidth, pointWidth);
   }
+  newPoint.x = px;
+  newPoint.y = py;
+
   if (iterationCounter-- < 1) noLoop();
 }
