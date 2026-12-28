@@ -246,7 +246,7 @@ const chooseRandomIndex = () => {
 function draw() {
   const ctx = drawingContext;
   const invFactor = 1 - chaosFactor;
-  const half = pointWidth * 0.5;
+  const radius = pointWidth * 0.5;
   let px = newPoint.x;
   let py = newPoint.y;
 
@@ -256,7 +256,10 @@ function draw() {
     const chosenPoint = points[chooseRandomIndex()];
     px = px * chaosFactor + invFactor * chosenPoint.x;
     py = py * chaosFactor + invFactor * chosenPoint.y;
-    ctx.fillRect(px - half, py - half, pointWidth, pointWidth);
+    // Same round dot as p5 point(), without its per-call overhead
+    ctx.beginPath();
+    ctx.arc(px, py, radius, 0, TWO_PI);
+    ctx.fill();
   }
   newPoint.x = px;
   newPoint.y = py;
