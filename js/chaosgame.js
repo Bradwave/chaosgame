@@ -108,7 +108,7 @@ function changeStyle(newValue, id) {
       iterations = convertValueInt(newValue, 1, 100000, 1000, id);
       break;
     case "drawingSpeed":
-      drawingSpeed = convertValueInt(newValue, 1, 10000, 500, id);
+      drawingSpeed = convertValueInt(newValue, 1, 50000, 500, id);
       isSpeedChosen = true;
       break;
     default:
@@ -144,13 +144,13 @@ function resetView() {
 }
 
 /**
- * The larger the figure and the finer the screen, the more the points:
- * 1000 for every iteration when it is 800 pixels high, 2000 if the screen has double density.
+ * The larger the figure, the more the points, so the pattern appears in the same time on every screen:
+ * 9000 for every iteration when it is 800 pixels high.
  */
 function adaptSpeed() {
   if (isSpeedChosen) return;
   const area = (min(width, height) / 800) ** 2;
-  drawingSpeed = constrain(Math.round(1000 * area * pixelDensity() / 50) * 50, 200, 4000);
+  drawingSpeed = constrain(Math.round(9000 * area / 100) * 100, 5000, 30000);
   document.getElementById("drawingSpeed").value = drawingSpeed;
 }
 
@@ -215,37 +215,35 @@ const calcNewCoordinate = (c1, c2) => {
 
 const calcNewPoint = () => {
   const chosenPoint = points[chooseRandomIndex()];
-  return {
-    x: calcNewCoordinate(newPoint.x, chosenPoint.x),
-    y: calcNewCoordinate(newPoint.y, chosenPoint.y)
-  }
+  newPoint.x = calcNewCoordinate(newPoint.x, chosenPoint.x);
+  newPoint.y = calcNewCoordinate(newPoint.y, chosenPoint.y);
 }
 
-const chooseRandomIndex = () => {
-  let removedIndexes = [];
+/**
+ * Chooses the next vertex among those that the rules allow.
+ * It runs for every point, so it makes no new arrays.
+ */
+const availableIndexes = [];
 
-  if (!ignoreRemoved && previousIndexes.slice(startEqual, endEqual).every(v => v === previousIndexes[0])) {
-    removedIndexes = [
-      (previousIndexes[compareIndex] + removedDistance) % numberOfPoints,
-      (numberOfPoints + (previousIndexes[compareIndex] - removedDistance) % numberOfPoints) % numberOfPoints
-    ];
+const chooseRandomIndex = () => {
+  // The last vertices were all the same: two of them, at a certain distance, are out
+  let removed1 = -1, removed2 = -1;
+  if (!ignoreRemoved && isSameVertex()) {
+    removed1 = (previousIndexes[compareIndex] + removedDistance) % numberOfPoints;
+    removed2 = (numberOfPoints + (previousIndexes[compareIndex] - removedDistance) % numberOfPoints) % numberOfPoints;
   }
 
-  removedIndexes.push(...previousIndexes.slice(0, preventPrevious));
-
-  let availableIndexes = [...Array(numberOfPoints).keys()].filter(
-    function (e) {
-      return this.indexOf(e) < 0;
-    },
-    removedIndexes
-  );
+  availableIndexes.length = 0;
+  for (let i = 0; i < numberOfPoints; i++) {
+    if (i !== removed1 && i !== removed2 && !isPrevented(i)) availableIndexes.push(i);
+  }
 
   // If the rules leave no vertex, any of them will do
-  if (availableIndexes.length == 0) availableIndexes = [...Array(numberOfPoints).keys()];
+  const newIndex = availableIndexes.length == 0 ?
+    Math.floor(Math.random() * numberOfPoints) :
+    availableIndexes[Math.floor(Math.random() * availableIndexes.length)];
 
-  let newIndex = availableIndexes[Math.floor(Math.random() * (availableIndexes.length))];
-  previousIndexes = [newIndex, ...previousIndexes];
-
+  previousIndexes.unshift(newIndex);
   if (previousIndexes.length > numberOfPoints) {
     previousIndexes.pop();
   }
@@ -253,11 +251,34 @@ const chooseRandomIndex = () => {
   return newIndex;
 }
 
+const isSameVertex = () => {
+  for (let i = startEqual; i < endEqual && i < previousIndexes.length; i++) {
+    if (previousIndexes[i] !== previousIndexes[0]) return false;
+  }
+  return true;
+}
+
+const isPrevented = (index) => {
+  for (let i = 0; i < preventPrevious && i < previousIndexes.length; i++) {
+    if (previousIndexes[i] === index) return true;
+  }
+  return false;
+}
+
 function draw() {
-  let j = drawingSpeed;
-  while (j-- > 0) {
-    newPoint = calcNewPoint();
-    point(newPoint.x, newPoint.y);
+  // Straight on the canvas: with p5's point() the same time is enough for a tenth of the points
+  const isSmall = pointWidth * pixelDensity() < 2;
+  drawingContext.fillStyle = document.documentElement.dataset.theme === "light" ? "#000000" : "#ffffff";
+
+  for (let j = drawingSpeed; j > 0; j--) {
+    calcNewPoint();
+    if (isSmall) {
+      drawingContext.fillRect(newPoint.x - pointWidth / 2, newPoint.y - pointWidth / 2, pointWidth, pointWidth);
+    } else {
+      drawingContext.beginPath();
+      drawingContext.arc(newPoint.x, newPoint.y, pointWidth / 2, 0, TWO_PI);
+      drawingContext.fill();
+    }
   }
   if (iterationCounter-- < 1) noLoop();
 }
