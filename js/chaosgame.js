@@ -69,8 +69,7 @@ const convertValueFloat = (givenValue, minValue, maxValue, defaultValue, id) => 
 }
 
 function changeFigure(num) {
-  numberOfPoints = convertValueInt(num, 3, 12, 5, "vertices");
-  previousIndexes = [];
+  numberOfPoints = convertValueInt(num, 3, 12, 0, "vertices");
 
   createPolygon(numberOfPoints);
   resetRender();
@@ -122,11 +121,6 @@ function setup() {
   resetView();
 }
 
-// On theme change
-addEventListener("themechange", () => {
-  if (newPoint) resetRender();
-});
-
 function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
 
@@ -145,8 +139,7 @@ function resetGeometry() {
 
   cartesianOrigin = {
     x: width * 0.5,
-    // When the screen is upright the figure goes below the settings
-    y: height > width ? min(height - minDim * 0.5, (height + 340) * 0.5) : height * 0.5,
+    y: height * 0.5,
   };
 
   pixelsPerUnit = minDim / 2.2;
@@ -165,17 +158,16 @@ function createPolygon(numberOfPoints) {
 }
 
 function resetRender() {
-  const isLight = document.documentElement.dataset.theme === "light";
-  background(isLight ? 255 : 0);
+  background(0);
 
   /* Draw main polygon */
-  stroke(isLight ? 0 : 255);
+  stroke(255);
   strokeWeight(5);
   points.forEach(p => point(p.x, p.y));
 
   /* Draw first point */
   strokeWeight(pointWidth);
-  newPoint = createVector(cartesianOrigin.x, cartesianOrigin.y);
+  newPoint = createVector(width * 0.5, height * 0.5);
 
   iterationCounter = iterations;
   loop();
@@ -225,9 +217,6 @@ const chooseRandomIndex = () => {
     },
     removedIndexes
   );
-
-  // If the rules leave no vertex, any of them will do
-  if (availableIndexes.length == 0) availableIndexes = [...Array(numberOfPoints).keys()];
 
   let newIndex = availableIndexes[Math.floor(Math.random() * (availableIndexes.length))];
   previousIndexes = [newIndex, ...previousIndexes];

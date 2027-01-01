@@ -17,28 +17,21 @@
     <meta name="description" content="">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="stylesheet" href="css/chaosgame.css">
-    <script src="js/theme.js" data-default="dark"></script>
 </head>
 
-<body style="display: block; padding: 0; margin: 0; overflow: hidden;">
-
-    <div id="view-buttons">
-        <button data-view="theme"></button>
-        <button data-view="full"></button>
-    </div>
+<body style="display: block; padding: 0; margin: 0; overflow: hidden; background-color: #000000;">
 
     <!-- Controls -->
     <div class="controls non-selectable">
 
         <!-- Settings Dot -->
-        <button type="button" id="settings-dot" class="control-button settings-dot" title="Settings" aria-label="Settings"
-            aria-expanded="true" onclick="toggleSettings()"></button>
+        <span class="control-button settings-dot" tabindex="0" onclick="toggleSettings()"></span>
 
         <!-- Reload -->
         <span style="margin-left: 10px;">
-            <button type="button" class="control-button reload" title="Draw it again" aria-label="Draw it again" onclick="resetRender()">
+            <span class="control-button reload" onclick="resetRender()">
                 &#8635;
-            </button>
+            </span>
         </span>
 
     </div>
@@ -50,7 +43,7 @@
         <div style="margin-top: 5px;">
             <span class="text">
                 # vertices:
-                <input id="vertices" class="input-box" type="text" inputmode="decimal" maxlength="2" value="5"
+                <input id="vertices" class="input-box" type="text" maxlength="2" value="5"
                     onchange="changeFigure(this.value);">
             </span>
         </div>
@@ -59,35 +52,35 @@
         <div style="margin-top: 10px;">
             <span class="text">
                 prevent previous
-                <input id="preventPrevious" class="input-box" type="text" inputmode="decimal" maxlength="2" value="0"
+                <input id="preventPrevious" class="input-box" type="text" maxlength="2" value="0"
                     onchange="changeRules(this.value, this.id);">
             </span>
         </div>
         <div style="margin-top: 10px;">
             <span class="text">
                 if previous
-                <input id="endEqual" class="input-box" type="text" inputmode="decimal" maxlength="2" value="2"
+                <input id="endEqual" class="input-box" type="text" maxlength="2" value="2"
                     onchange="changeRules(this.value, this.id);">
                 are =,
             </span>
             <br>
             <span class="text">
                 can't be placed
-                <input id="removedDistance" class="input-box" type="text" inputmode="decimal" maxlength="2" value="1"
+                <input id="removedDistance" class="input-box" type="text" maxlength="2" value="1"
                     onchange="changeRules(this.value, this.id);">
             </span>
             away
             <span class="text">
                 <br>
                 from previous
-                <input id="compareIndex" class="input-box" type="text" inputmode="decimal" maxlength="2" value="1"
+                <input id="compareIndex" class="input-box" type="text" maxlength="2" value="1"
                     onchange="changeRules(this.value, this.id);">
             </span>
         </div>
         <div style="margin-top: 10px;">
             <span class="text">
                 factor:
-                <input id="chaosFactor" class="input-box" type="text" inputmode="decimal" maxlength="4" value="0.5" style="width: 30px;"
+                <input id="chaosFactor" class="input-box" type="text" maxlength="4" value="0.5" style="width: 30px;"
                     onchange="changeRules(this.value, this.id);">
             </span>
         </div>
@@ -96,19 +89,19 @@
         <div style="margin-top: 10px;">
             <span class="text">
                 point width:
-                <input id="pointWidth" class="input-box" type="text" inputmode="decimal" maxlength="4" value="0.1" style="width: 30px;"
+                <input id="pointWidth" class="input-box" type="text" maxlength="4" value="0.1" style="width: 30px;"
                     onchange="changeStyle(this.value, this.id);">
             </span>
             <br>
             <span class="text">
                 iterations:
-                <input id="iterations" class="input-box" type="text" inputmode="decimal" maxlength="7" value="1000" style="width: 60px;"
+                <input id="iterations" class="input-box" type="text" maxlength="7" value="1000" style="width: 60px;"
                     onchange="changeStyle(this.value, this.id);">
             </span>
             <br>
             <span class="text">
                 pts per iteration:
-                <input id="drawingSpeed" class="input-box" type="text" inputmode="decimal" maxlength="4" value="500" style="width: 35px;"
+                <input id="drawingSpeed" class="input-box" type="text" maxlength="4" value="500" style="width: 35px;"
                     onchange="changeStyle(this.value, this.id);">
             </span>
         </div>
@@ -126,12 +119,10 @@
         function toggleSettings() {
             settingsOpen = !settingsOpen;
             document.getElementById("settings-panel").style.left = settingsOpen ? "0" : "-350px";
-            document.getElementById("settings-panel").inert = !settingsOpen;
-            document.getElementById("settings-dot").setAttribute("aria-expanded", settingsOpen);
         }
     </script>
 
-    <script src="https://cdn.jsdelivr.net/npm/p5@1.3.1/lib/p5.js" integrity="sha384-lob9hq51t1KDwx63m2FT0IawWSycfrOVSmDMNzLYwSZzyh7XnCx+01YoK0Tj/oOA" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/p5@1.3.1/lib/p5.js"></script>
     <script src="js/chaosgame.js"></script>
 </body>
 

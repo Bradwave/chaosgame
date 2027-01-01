@@ -24,59 +24,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono&display=swap');
 /* Robot Mono from Google Font */
 
-/* -- Colors -- */
-
-:root {
-    --background: #000000;
-    --text: #8a8a8a;
-    --line: #aaaaaa;
-    --accent: #B01A00;
-    color-scheme: dark;
-}
-
-:root[data-theme="light"] {
-    --background: #ffffff;
-    --text: #5e5e5e;
-    --line: #888888;
-    color-scheme: light;
-}
-
-body {
-    background-color: var(--background);
-}
-
-/* The buttons in the corner (js/theme.js) */
-
-#view-buttons {
-    position: fixed;
-    z-index: 100;
-    top: 10px;
-    right: 10px;
-    display: flex;
-}
-
-#view-buttons button {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--text);
-    cursor: pointer;
-}
-
-#view-buttons button[hidden] {
-    display: none;
-}
-
-@media (hover: hover) {
-    #view-buttons button:hover {
-        color: var(--accent);
-    }
-}
-
 /* -- Selection -- */
 
 /* Disable highlight rectangle on mobile */
@@ -88,12 +35,12 @@ body {
 /* Selection */
 
 ::-moz-selection {
-    color: #ffffff;
+    color: #aaaaaa;
     background: #B01A00;
 }
 
 ::selection {
-    color: #ffffff;
+    color: #aaaaaa;
     background: #B01A00;
 }
 
@@ -114,26 +61,9 @@ div.controls {
 }
 
 .control-button {
-    position: relative;
     background-color: #00000000;
     outline: none;
     border: none;
-}
-
-/* A bigger area for the fingers */
-
-.control-button::before {
-    content: "";
-    position: absolute;
-    inset: 50% auto auto 50%;
-    width: 34px;
-    height: 44px;
-    transform: translate(-50%, -50%);
-}
-
-.control-button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
 }
 
 /* Makes controls non-selectable */
@@ -151,13 +81,10 @@ div.controls {
 
 .settings-dot {
     display: inline-block;
-    box-sizing: content-box;
-    padding: 0;
-    cursor: pointer;
     height: 10px;
     width: 10px;
     background-color: #00000000;
-    border: 3.5px solid var(--text);
+    border: 3.5px solid #6e6e6e;
     border-radius: 50%;
     transition: all .15s ease-in-out;
 }
@@ -165,21 +92,19 @@ div.controls {
 /* Hover styling at the end of this section */
 
 .control-button:focus .settings-dot {
-    border-color: var(--background);
+    border-color: #000000;
     background-color: #B01A00;
 }
 
 .settings-dot:active {
-    border-color: var(--background);
+    border-color: #000000;
     background-color: #d43417;
 }
 
 /* -- Reload -- */
 
 .reload {
-    padding: 0;
-    cursor: pointer;
-    color: var(--text);
+    color: #6e6e6e;
     font-family: 'Roboto Mono', monospace;
     font-size: 24px;
     transition: all .15s ease-in-out;
@@ -197,7 +122,7 @@ div.controls {
 
 @media (hover: hover) and (pointer: fine) {
     .settings-dot:hover {
-        border-color: var(--background);
+        border-color: #000000;
         background-color: #B01A00;
         cursor: pointer;
     }
@@ -218,7 +143,7 @@ div.controls {
     top: 0;
     left: 0;
     background-color: #00000000;
-    color: var(--text);
+    color: #6e6e6e;
     font-family: 'Roboto Mono', monospace;
     font-size: 14px;
     overflow-x: hidden;
@@ -230,7 +155,7 @@ div.controls {
 /* Soft black box around text */
 
 .text {
-    background-color: color-mix(in srgb, var(--background) 83%, transparent);
+    background-color: #000000d3;
 }
 
 /* -- Input Box -- */
@@ -241,11 +166,11 @@ input.input-box {
     background-color: #00000000;
     outline: none;
     border-width: 0;
-    border-bottom: var(--line) solid 2px;
-    color: var(--text);
+    border-bottom: #aaaaaa solid 2px;
+    color: #6e6e6e;
     text-align: center;
     font: inherit;
-    caret-color: var(--line);
+    caret-color: #aaaaaa;
     transition: all .3 ease-in-out;
 }
 
@@ -266,12 +191,4 @@ input::-webkit-outer-spin-button, input::-webkit-inner-spin-button {
 
 input[type=number] {
     -moz-appearance: textfield;
-}
-
-/* On a phone: the page zooms in when a smaller text is pressed */
-
-@media (pointer: coarse) {
-    .side-nav {
-        font-size: 16px;
-    }
 }
