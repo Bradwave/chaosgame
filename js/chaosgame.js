@@ -1,5 +1,3 @@
-// I know, it's a mess. I need to clean the global namespace.
-
 /**
  * Geometry
  */
@@ -11,8 +9,10 @@ let unitsPerPixel = 1.000000 / pixelsPerUnit;
 /**
  * Main figure
  */
+const MAX_POINTS = 12;
 let numberOfPoints = 5;
-let points = [];
+const pointX = new Float64Array(MAX_POINTS);
+const pointY = new Float64Array(MAX_POINTS);
 
 /**
  * Starting point
@@ -22,13 +22,16 @@ let newPoint;
 /**
  * Rules
  */
-let previousIndexes = [];
+const previousIndexes = new Int8Array(MAX_POINTS);
+let previousCount = 0;
+const availableIndexes = new Int8Array(MAX_POINTS);
+
 let preventPrevious = 0;
 let startEqual = 0;
 let endEqual = 2;
 let compareIndex = 0;
 let removedDistance = 1;
-let ignoreRemoved = Math.abs(endEqual - startEqual) == 1;
+let ignoreRemoved = Math.abs(endEqual - startEqual) === 1;
 
 /**
  * Chaos factor
@@ -36,19 +39,37 @@ let ignoreRemoved = Math.abs(endEqual - startEqual) == 1;
 let chaosFactor = 0.5;
 
 /**
- * Style
+ * Style & render state
  */
-let pointWidth = .1;
+let pointWidth = 0.1;
 let drawingSpeed = 500;
 let isSpeedChosen = false; // true once it is written in the box
 
 let iterations = 1000;
 let iterationCounter = iterations;
 
-// There are two almost identical functions because I couldn't figure out a weird bug.
-// Send help!
-const convertValueInt = (givenValue, minValue, maxValue, defaultValue, id) => {
-  givenValue = Math.round(parseInt(givenValue));
+let isLight = document.documentElement.dataset.theme === "light";
+let dpr = 1;
+let usePixelBuffer = true;
+let imageData = null;
+let pixelBuffer = null;
+let bufferWidth = 0;
+let bufferHeight = 0;
+let fgPixel = 0;
+
+function packRGBA(r, g, b, a) {
+  const bytes = new Uint8ClampedArray([r, g, b, a]);
+  return new Uint32Array(bytes.buffer)[0];
+}
+
+const BLACK_PIXEL = packRGBA(0, 0, 0, 255);
+const WHITE_PIXEL = packRGBA(255, 255, 255, 255);
+
+/**
+ * Input helpers
+ */
+function convertValueInt(givenValue, minValue, maxValue, defaultValue, id) {
+  givenValue = Math.round(parseInt(givenValue, 10));
   givenValue = isNaN(givenValue) ? defaultValue : (
     givenValue < minValue ? minValue : (
       givenValue > maxValue ? maxValue : givenValue
@@ -58,7 +79,7 @@ const convertValueInt = (givenValue, minValue, maxValue, defaultValue, id) => {
   return givenValue;
 }
 
-const convertValueFloat = (givenValue, minValue, maxValue, defaultValue, id) => {
+function convertValueFloat(givenValue, minValue, maxValue, defaultValue, id) {
   givenValue = parseFloat(givenValue);
   givenValue = isNaN(givenValue) ? defaultValue : (
     givenValue < minValue ? minValue : (
@@ -70,8 +91,8 @@ const convertValueFloat = (givenValue, minValue, maxValue, defaultValue, id) => 
 }
 
 function changeFigure(num) {
-  numberOfPoints = convertValueInt(num, 3, 12, 5, "vertices");
-  previousIndexes = [];
+  numberOfPoints = convertValueInt(num, 3, MAX_POINTS, 5, "vertices");
+  previousCount = 0;
 
   createPolygon(numberOfPoints);
   resetRender();
@@ -80,21 +101,22 @@ function changeFigure(num) {
 function changeRules(newValue, id) {
   switch (id) {
     case "preventPrevious":
-      preventPrevious = convertValueInt(newValue, 0, 12, 0, id);
+      preventPrevious = convertValueInt(newValue, 0, MAX_POINTS, 0, id);
       break;
     case "endEqual":
-      endEqual = convertValueInt(newValue, 1, 12, 2, id);
+      endEqual = convertValueInt(newValue, 1, MAX_POINTS, 2, id);
       break;
     case "removedDistance":
-      removedDistance = convertValueInt(newValue, 1, 12, 1, id);
+      removedDistance = convertValueInt(newValue, 1, MAX_POINTS, 1, id);
       break;
     case "compareIndex":
-      compareIndex = convertValueInt(newValue, 1, 12, 1, id) - 1;
+      compareIndex = convertValueInt(newValue, 1, MAX_POINTS, 1, id) - 1;
       break;
     case "chaosFactor":
-      chaosFactor = convertValueFloat(newValue, 0.01, 0.99, 0.5, id)
+      chaosFactor = convertValueFloat(newValue, 0.01, 0.99, 0.5, id);
+      break;
   }
-  ignoreRemoved = Math.abs(endEqual - startEqual) == 1;
+  ignoreRemoved = Math.abs(endEqual - startEqual) === 1;
 
   resetRender();
 }
@@ -111,26 +133,31 @@ function changeStyle(newValue, id) {
       drawingSpeed = convertValueInt(newValue, 1, 50000, 500, id);
       isSpeedChosen = true;
       break;
-    default:
   }
 
   resetRender();
 }
 
+/**
+ * p5.js lifecycle
+ */
 function setup() {
   let canvas = createCanvas(windowWidth, windowHeight);
   canvas.parent("main");
+  dpr = pixelDensity();
 
   resetView();
 }
 
 // On theme change
 addEventListener("themechange", () => {
+  isLight = document.documentElement.dataset.theme === "light";
   if (newPoint) resetRender();
 });
 
 function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
+  dpr = pixelDensity();
 
   clear();
   resetView();
@@ -167,118 +194,147 @@ function resetGeometry() {
   unitsPerPixel = 1.000000 / pixelsPerUnit;
 }
 
-function createPolygon(numberOfPoints) {
-  points = [];
-  for (let i = 0; i < numberOfPoints; i++) {
-    const angle = i / numberOfPoints * TWO_PI + ((numberOfPoints % 2 == 0) ? PI / (numberOfPoints) : HALF_PI);
-    points.push(toScreenCoordinates({
-      x: Math.cos(angle),
-      y: Math.sin(angle)
-    }));
+function createPolygon(count) {
+  for (let i = 0; i < count; i++) {
+    const angle = i / count * TWO_PI + ((count % 2 === 0) ? PI / count : HALF_PI);
+    pointX[i] = Math.cos(angle) * pixelsPerUnit + cartesianOrigin.x;
+    pointY[i] = cartesianOrigin.y - Math.sin(angle) * pixelsPerUnit;
   }
 }
 
 function resetRender() {
-  const isLight = document.documentElement.dataset.theme === "light";
+  isLight = document.documentElement.dataset.theme === "light";
+  dpr = pixelDensity();
   background(isLight ? 255 : 0);
 
   /* Draw main polygon */
   stroke(isLight ? 0 : 255);
   strokeWeight(5);
-  points.forEach(p => point(p.x, p.y));
+  for (let i = 0; i < numberOfPoints; i++) {
+    point(pointX[i], pointY[i]);
+  }
 
-  /* Draw first point */
-  strokeWeight(pointWidth);
+  /* Prepare direct pixel buffer for small dots (preserves the polygon vertices) */
+  usePixelBuffer = pointWidth * dpr < 2;
+  if (usePixelBuffer) {
+    const canvasEl = drawingContext.canvas;
+    bufferWidth = canvasEl.width;
+    bufferHeight = canvasEl.height;
+    imageData = drawingContext.getImageData(0, 0, bufferWidth, bufferHeight);
+    pixelBuffer = new Uint32Array(imageData.data.buffer);
+    fgPixel = isLight ? BLACK_PIXEL : WHITE_PIXEL;
+  } else {
+    imageData = null;
+    pixelBuffer = null;
+  }
+
+  /* Reset starting point and history */
+  previousCount = 0;
   newPoint = createVector(cartesianOrigin.x, cartesianOrigin.y);
 
   iterationCounter = iterations;
   loop();
 }
 
-function toCartesian(p) {
-  return {
-    x: (p.x - cartesianOrigin.x) * unitsPerPixel,
-    y: (cartesianOrigin.y - p.y) * unitsPerPixel
-  }
-}
-
-function toScreenCoordinates(p) {
-  return {
-    x: p.x * pixelsPerUnit + cartesianOrigin.x,
-    y: cartesianOrigin.y - p.y * pixelsPerUnit
-  }
-}
-
-const calcNewCoordinate = (c1, c2) => {
-  return c1 * chaosFactor + (1 - chaosFactor) * c2;
-}
-
-const calcNewPoint = () => {
-  const chosenPoint = points[chooseRandomIndex()];
-  newPoint.x = calcNewCoordinate(newPoint.x, chosenPoint.x);
-  newPoint.y = calcNewCoordinate(newPoint.y, chosenPoint.y);
-}
-
 /**
- * Chooses the next vertex among those that the rules allow.
- * It runs for every point, so it makes no new arrays.
+ * Vertex selection
  */
-const availableIndexes = [];
-
-const chooseRandomIndex = () => {
-  // The last vertices were all the same: two of them, at a certain distance, are out
-  let removed1 = -1, removed2 = -1;
-  if (!ignoreRemoved && isSameVertex()) {
-    removed1 = (previousIndexes[compareIndex] + removedDistance) % numberOfPoints;
-    removed2 = (numberOfPoints + (previousIndexes[compareIndex] - removedDistance) % numberOfPoints) % numberOfPoints;
-  }
-
-  availableIndexes.length = 0;
-  for (let i = 0; i < numberOfPoints; i++) {
-    if (i !== removed1 && i !== removed2 && !isPrevented(i)) availableIndexes.push(i);
-  }
-
-  // If the rules leave no vertex, any of them will do
-  const newIndex = availableIndexes.length == 0 ?
-    Math.floor(Math.random() * numberOfPoints) :
-    availableIndexes[Math.floor(Math.random() * availableIndexes.length)];
-
-  previousIndexes.unshift(newIndex);
-  if (previousIndexes.length > numberOfPoints) {
-    previousIndexes.pop();
-  }
-
-  return newIndex;
-}
-
-const isSameVertex = () => {
-  for (let i = startEqual; i < endEqual && i < previousIndexes.length; i++) {
-    if (previousIndexes[i] !== previousIndexes[0]) return false;
+function isSameVertex() {
+  if (previousCount < 2) return false;
+  const first = previousIndexes[0];
+  const stop = endEqual < previousCount ? endEqual : previousCount;
+  for (let i = startEqual; i < stop; i++) {
+    if (previousIndexes[i] !== first) return false;
   }
   return true;
 }
 
-const isPrevented = (index) => {
-  for (let i = 0; i < preventPrevious && i < previousIndexes.length; i++) {
-    if (previousIndexes[i] === index) return true;
+/**
+ * Chooses the next vertex among those that the rules allow.
+ * Uses a 32-bit bitmask and fixed typed arrays to avoid per-point allocations.
+ */
+function chooseRandomIndex() {
+  let blockedMask = 0;
+
+  // The last vertices were all the same: two of them, at a certain distance, are out
+  if (!ignoreRemoved && isSameVertex() && compareIndex < previousCount) {
+    const base = previousIndexes[compareIndex];
+    const removed1 = (base + removedDistance) % numberOfPoints;
+    const removed2 = (numberOfPoints + (base - removedDistance) % numberOfPoints) % numberOfPoints;
+    blockedMask |= (1 << removed1) | (1 << removed2);
   }
-  return false;
-}
 
-function draw() {
-  // Straight on the canvas: with p5's point() the same time is enough for a tenth of the points
-  const isSmall = pointWidth * pixelDensity() < 2;
-  drawingContext.fillStyle = document.documentElement.dataset.theme === "light" ? "#000000" : "#ffffff";
+  const prevStop = preventPrevious < previousCount ? preventPrevious : previousCount;
+  for (let i = 0; i < prevStop; i++) {
+    blockedMask |= 1 << previousIndexes[i];
+  }
 
-  for (let j = drawingSpeed; j > 0; j--) {
-    calcNewPoint();
-    if (isSmall) {
-      drawingContext.fillRect(newPoint.x - pointWidth / 2, newPoint.y - pointWidth / 2, pointWidth, pointWidth);
-    } else {
-      drawingContext.beginPath();
-      drawingContext.arc(newPoint.x, newPoint.y, pointWidth / 2, 0, TWO_PI);
-      drawingContext.fill();
+  let availableCount = 0;
+  for (let i = 0; i < numberOfPoints; i++) {
+    if ((blockedMask & (1 << i)) === 0) {
+      availableIndexes[availableCount++] = i;
     }
   }
+
+  // If the rules leave no vertex, any of them will do
+  const newIndex = availableCount === 0
+    ? Math.floor(Math.random() * numberOfPoints)
+    : availableIndexes[Math.floor(Math.random() * availableCount)];
+
+  const maxShift = previousCount < numberOfPoints ? previousCount : numberOfPoints - 1;
+  for (let k = maxShift; k > 0; k--) {
+    previousIndexes[k] = previousIndexes[k - 1];
+  }
+  previousIndexes[0] = newIndex;
+  if (previousCount < numberOfPoints) previousCount++;
+
+  return newIndex;
+}
+
+/**
+ * Main render loop
+ */
+function draw() {
+  const ctx = drawingContext;
+  const invFactor = 1 - chaosFactor;
+  let px = newPoint.x;
+  let py = newPoint.y;
+
+  if (usePixelBuffer) {
+    const buf = pixelBuffer;
+    const w = bufferWidth;
+    const h = bufferHeight;
+    const scale = dpr;
+    const color = fgPixel;
+
+    for (let j = drawingSpeed; j > 0; j--) {
+      const idx = chooseRandomIndex();
+      px = px * chaosFactor + invFactor * pointX[idx];
+      py = py * chaosFactor + invFactor * pointY[idx];
+      const ix = (px * scale + 0.5) | 0;
+      const iy = (py * scale + 0.5) | 0;
+      if (ix >= 0 && ix < w && iy >= 0 && iy < h) {
+        buf[iy * w + ix] = color;
+      }
+    }
+    ctx.putImageData(imageData, 0, 0);
+  } else {
+    const radius = pointWidth * 0.5;
+    ctx.fillStyle = isLight ? "#000000" : "#ffffff";
+    ctx.beginPath();
+
+    for (let j = drawingSpeed; j > 0; j--) {
+      const idx = chooseRandomIndex();
+      px = px * chaosFactor + invFactor * pointX[idx];
+      py = py * chaosFactor + invFactor * pointY[idx];
+      ctx.moveTo(px + radius, py);
+      ctx.arc(px, py, radius, 0, TWO_PI);
+    }
+    ctx.fill();
+  }
+
+  newPoint.x = px;
+  newPoint.y = py;
+
   if (iterationCounter-- < 1) noLoop();
 }
